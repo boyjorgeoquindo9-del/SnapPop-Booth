@@ -130,12 +130,12 @@
   function renderThumbnails() {
     if (appState.shots.length === 0) {
       els.thumbnailStrip.classList.add('hidden');
-      els.thumbList.innerHTML = '';
+      els.thumbList.replaceChildren();
       return;
     }
 
     els.thumbnailStrip.classList.remove('hidden');
-    els.thumbList.innerHTML = '';
+    els.thumbList.replaceChildren();
 
     appState.shots.forEach(function (shot, idx) {
       if (!shot) return;
