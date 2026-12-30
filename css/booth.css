@@ -1,0 +1,422 @@
+/* ==========================================================================
+   Camera Viewfinder & Booth Controls Styles
+   ========================================================================== */
+
+.booth-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.viewport-wrapper {
+  position: relative;
+  margin: 1rem 1rem 0;
+  aspect-ratio: 4 / 3;
+  background: #141418;
+  border: var(--border-width) solid var(--ink);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.45);
+}
+
+#webcam {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #18181b;
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+#webcam.mirrored {
+  transform: scaleX(-1);
+}
+
+.viewport-wrapper::after {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Flash Overlay */
+.flash-overlay {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.flash-overlay.flashing {
+  animation: cameraFlash 0.45s ease-out forwards;
+}
+
+@keyframes cameraFlash {
+  0% { opacity: 0.96; }
+  100% { opacity: 0; }
+}
+
+/* Countdown Overlay */
+.countdown-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(24, 24, 27, 0.36);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 8;
+  pointer-events: none;
+}
+
+#countdownNumber {
+  font-size: clamp(4.5rem, 11vw, 7.5rem);
+  font-weight: 900;
+  color: var(--pop-yellow);
+  text-shadow:
+    4px 4px 0 var(--ink),
+    -3px -3px 0 var(--pop-pink);
+  animation: countdownPop 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
+  user-select: none;
+}
+
+@keyframes countdownPop {
+  0% { transform: scale(1.6); opacity: 0.2; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Shot Counter Pill */
+.shot-counter-pill {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  background: rgba(24, 24, 27, 0.85);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: var(--radius-pill);
+  padding: 0.28rem 0.78rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.shot-counter-pill strong {
+  color: var(--pop-cyan);
+  font-size: 0.95rem;
+}
+
+/* Viewport Quick Tools */
+.viewport-quick-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  gap: 0.45rem;
+}
+
+.tool-btn {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-hard-xs);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.tool-btn:hover:not(:disabled) {
+  background: var(--pop-yellow);
+  transform: translate(-1px, -1px);
+}
+
+.tool-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+
+.tool-btn.active {
+  background: var(--pop-cyan);
+}
+
+.tool-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Camera Fallback / Demo Overlay */
+.camera-fallback-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  background: linear-gradient(135deg, #27272a 0%, #3b1d4a 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.5rem;
+  gap: 0.75rem;
+}
+
+.camera-fallback-overlay h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--pop-yellow);
+}
+
+.camera-fallback-overlay p {
+  margin: 0;
+  max-width: 380px;
+  font-size: 0.88rem;
+  color: #e4e4e7;
+}
+
+.fallback-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+
+.fallback-btn {
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 0.45rem 0.95rem;
+  font-weight: 800;
+  font-size: 0.84rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-hard-xs);
+}
+
+.fallback-btn.primary {
+  background: var(--pop-cyan);
+  color: var(--ink);
+}
+
+.fallback-btn.secondary {
+  background: var(--pop-pink);
+  color: #ffffff;
+}
+
+.demo-feed-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* Booth Controls Section */
+.booth-controls {
+  padding: 1rem 1.1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.config-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.config-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.config-label {
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pill-btn {
+  border: 2.5px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 0.4rem 0.85rem;
+  font-size: 0.83rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-hard-xs);
+  transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.1s ease;
+}
+
+.pill-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+  transform: translate(-1px, -1px);
+}
+
+.pill-btn.active {
+  background: var(--pop-pink);
+  color: #ffffff;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.pill-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Live Filters Row */
+.filters-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.filter-scroll {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0.15rem 0.1rem 0.35rem;
+  scrollbar-width: thin;
+}
+
+.filter-chip {
+  flex: 0 0 auto;
+  border: 2.5px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 0.38rem 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-hard-xs);
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+.filter-chip:hover {
+  background: #e0fbff;
+  transform: translateY(-1px);
+}
+
+.filter-chip.active {
+  background: var(--pop-cyan);
+  color: var(--ink);
+}
+
+/* Shutter Action Area */
+.shutter-action-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  margin-top: 0.2rem;
+}
+
+.shutter-btn {
+  flex: 1;
+  max-width: 340px;
+  border: var(--border-width) solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, #ff7eb9 0%, #ff4f9d 100%);
+  padding: 0.35rem;
+  cursor: pointer;
+  box-shadow: 5px 5px 0 var(--ink);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+}
+
+.shutter-btn:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--ink);
+  filter: brightness(1.04);
+}
+
+.shutter-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.shutter-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.shutter-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px dashed rgba(255, 255, 255, 0.65);
+  border-radius: var(--radius-pill);
+  padding: 0.65rem 1.4rem;
+  color: #ffffff;
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.shutter-icon {
+  font-size: 1.25rem;
+}
+
+.secondary-btn {
+  border: var(--border-width) solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--pop-yellow);
+  color: var(--ink);
+  padding: 0.85rem 1.2rem;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: transform 0.1s ease;
+}
+
+.secondary-btn:hover {
+  transform: translate(-1px, -1px);
+  background: #ffd13b;
+}
+
+.secondary-btn:active {
+  transform: translate(2px, 2px);
+}
+
+@media (max-width: 600px) {
+  .viewport-wrapper {
+    margin: 0.75rem 0.75rem 0;
+  }
+
+  .booth-controls {
+    padding: 0.85rem 0.85rem 1rem;
+  }
+
+  .shutter-action-area {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shutter-btn {
+    max-width: none;
+  }
+}
+

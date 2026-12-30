@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Y2K Pop Photobooth ★ Snap & Glow</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/booth.css">
+  <link rel="stylesheet" href="css/strip.css">
+</head>
+<body>
+  <!-- Top Navigation / Banner -->
+  <header class="retro-header">
+    <div class="header-logo">
+      <span class="sparkle">✨</span>
+      <h1>SNAP<span class="highlight">POP</span> BOOTH</h1>
+      <span class="sparkle">★</span>
+      <span class="tag-badge">Y2K EDITION</span>
+    </div>
+    <div class="header-status" id="headerStatus">
+      <span class="status-dot"></span>
+      <span id="cameraStatusText">Camera Ready</span>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="app-container">
+    <!-- Camera Viewport Card -->
+    <section class="booth-card card-shadow">
+      <div class="card-header">
+        <span class="card-tab">LIVE VIEWFINDER</span>
+        <div class="window-controls">
+          <span class="dot-btn red"></span>
+          <span class="dot-btn yellow"></span>
+          <span class="dot-btn green"></span>
+        </div>
+      </div>
+
+      <div class="viewport-wrapper" id="viewportWrapper">
+        <video id="webcam" autoplay playsinline muted></video>
+        <div id="flashOverlay" class="flash-overlay"></div>
+        <div id="countdownOverlay" class="countdown-overlay hidden">
+          <span id="countdownNumber">3</span>
+        </div>
+        <div class="shot-counter-pill" id="shotCounterPill">
+          <span>SHOT</span> <strong id="currentShotNum">1</strong> / <span id="totalShotsNum">4</span>
+        </div>
+        <div class="viewport-quick-tools">
+          <button type="button" class="tool-btn" id="mirrorToggleBtn" title="Mirror Camera">🪞 Mirror</button>
+          <button type="button" class="tool-btn" id="switchCameraBtn" title="Switch Camera">🔄 Switch</button>
+        </div>
+      </div>
+
+      <div class="booth-controls">
+        <div class="config-row">
+          <div class="config-group">
+            <label class="config-label">📷 Layout:</label>
+            <div class="pill-group" id="formatSelector">
+              <button type="button" class="pill-btn active" data-format="strip">Classic Strip (4)</button>
+              <button type="button" class="pill-btn" data-format="grid">2x2 Grid (4)</button>
+              <button type="button" class="pill-btn" data-format="polaroid">Polaroid (1)</button>
+            </div>
+          </div>
+          <div class="config-group">
+            <label class="config-label">⏱️ Timer:</label>
+            <div class="pill-group" id="timerSelector">
+              <button type="button" class="pill-btn active" data-timer="3">3s</button>
+              <button type="button" class="pill-btn" data-timer="5">5s</button>
+              <button type="button" class="pill-btn" data-timer="10">10s</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="filters-row">
+          <label class="config-label">🎨 Live Filter:</label>
+          <div class="filter-scroll" id="filterOptions">
+            <button type="button" class="filter-chip active" data-filter="normal">Normal</button>
+            <button type="button" class="filter-chip" data-filter="bw">Noir B&W</button>
+            <button type="button" class="filter-chip" data-filter="vintage">Retro 90s</button>
+            <button type="button" class="filter-chip" data-filter="cyber">Cyber Neon</button>
+            <button type="button" class="filter-chip" data-filter="warmth">Golden Sun</button>
+            <button type="button" class="filter-chip" data-filter="vibrant">Vivid Pop</button>
+            <button type="button" class="filter-chip" data-filter="dreamy">Pastel Dream</button>
+          </div>
+        </div>
+
+        <div class="shutter-action-area">
+          <button type="button" class="shutter-btn" id="startCaptureBtn">
+            <span class="shutter-inner">
+              <span class="shutter-icon">📸</span>
+              <span class="shutter-text">START BOOTH</span>
+            </span>
+          </button>
+          <button type="button" class="secondary-btn hidden" id="cancelCaptureBtn">❌ Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Photo Strip Preview Card -->
+    <section class="preview-card card-shadow" id="previewCardSection">
+      <div class="card-header">
+        <span class="card-tab">YOUR PHOTO STRIP ★ PREVIEW</span>
+        <div class="status-tag" id="stripStatusTag">Awaiting Shots</div>
+      </div>
+
+      <div class="customizer-panel">
+        <div class="custom-control-group">
+          <label class="custom-label">🖼️ Frame Color:</label>
+          <div class="color-palette" id="frameColorPalette">
+            <button type="button" class="color-swatch active" data-color="#ffffff" style="background: #ffffff;" title="Classic White"></button>
+            <button type="button" class="color-swatch" data-color="#18181b" style="background: #18181b;" title="Noir Black"></button>
+            <button type="button" class="color-swatch" data-color="#ff7eb9" style="background: #ff7eb9;" title="Bubblegum Pink"></button>
+            <button type="button" class="color-swatch" data-color="#7afcff" style="background: #7afcff;" title="Cyber Cyan"></button>
+            <button type="button" class="color-swatch" data-color="#bbf276" style="background: #bbf276;" title="Lime Punch"></button>
+            <button type="button" class="color-swatch" data-color="#fed766" style="background: #fed766;" title="Butter Yellow"></button>
+            <button type="button" class="color-swatch" data-color="#c39bd3" style="background: #c39bd3;" title="Lavender Dream"></button>
+            <button type="button" class="color-swatch" data-color="#ff6b6b" style="background: #ff6b6b;" title="Retro Coral"></button>
+          </div>
+        </div>
+
+        <div class="custom-control-group">
+          <label class="custom-label" for="customCaption">✏️ Bottom Caption:</label>
+          <div class="caption-inputs">
+            <input type="text" id="customCaption" maxlength="28" placeholder="e.g. Besties Night Out ★ 2026" value="PHOTOBOOTH MEMORIES ★">
+          </div>
+        </div>
+
+        <div class="custom-control-group row-flex">
+          <label class="checkbox-label">
+            <input type="checkbox" id="showDateStamp" checked>
+            <span>Include Date Stamp (<span id="currentDatePreview"></span>)</span>
+          </label>
+        </div>
+
+        <div class="custom-control-group">
+          <label class="custom-label">💖 Add Decorative Stamp:</label>
+          <div class="sticker-selector" id="stickerSelector">
+            <button type="button" class="sticker-btn active" data-sticker="none">None</button>
+            <button type="button" class="sticker-btn" data-sticker="✨">✨ Sparkles</button>
+            <button type="button" class="sticker-btn" data-sticker="💖">💖 Hearts</button>
+            <button type="button" class="sticker-btn" data-sticker="🌸">🌸 Cherry</button>
+            <button type="button" class="sticker-btn" data-sticker="⭐">⭐ Stars</button>
+            <button type="button" class="sticker-btn" data-sticker="🍒">🍒 Cherries</button>
+            <button type="button" class="sticker-btn" data-sticker="🦋">🦋 Butterfly</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="strip-display-viewport">
+        <div class="strip-container" id="stripContainer">
+          <canvas id="mainExportCanvas" class="main-canvas"></canvas>
+          <div id="emptyStripPlaceholder" class="empty-placeholder">
+            <div class="placeholder-icon">🎞️</div>
+            <h3>No Photos Taken Yet!</h3>
+            <p>Select your format and countdown timer, then hit <strong>START BOOTH</strong> to snap your memories!</p>
+            <div class="placeholder-tip">💡 Tip: You can retake individual photos or adjust frame colors anytime!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="thumbnail-strip hidden" id="thumbnailStrip">
+        <div class="thumb-header">
+          <span>Captured Shots (click <strong>Retake</strong> on any photo):</span>
+        </div>
+        <div class="thumb-list" id="thumbList"></div>
+      </div>
+
+      <div class="export-actions">
+        <button type="button" class="export-btn primary" id="downloadPngBtn" disabled>💾 Download PNG</button>
+        <button type="button" class="export-btn secondary" id="downloadJpgBtn" disabled>🖼️ Download JPEG</button>
+        <button type="button" class="export-btn print" id="printStripBtn" disabled>🖨️ Print Strip</button>
+        <button type="button" class="export-btn danger" id="retakeAllBtn" disabled>🔄 Retake All</button>
+      </div>
+    </section>
+  </main>
+
+  <canvas id="offscreenCanvas" class="hidden"></canvas>
+  <script src="js/audio.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/strip.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
