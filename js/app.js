@@ -9,11 +9,14 @@
     format: 'strip',
     timerSeconds: 3,
     filter: 'normal',
+    decorative: 'none',
     frameColor: '#ffffff',
     caption: 'PHOTOBOOTH MEMORIES ★',
     showDateStamp: true,
     sticker: 'none',
     shots: [],
+    historyStack: [],
+    redoStack: [],
     isCapturing: false,
     cancelRequested: false,
     retakeIndex: null
@@ -37,23 +40,35 @@
     els.formatSelector = document.getElementById('formatSelector');
     els.timerSelector = document.getElementById('timerSelector');
     els.filterOptions = document.getElementById('filterOptions');
+    els.decorativeFilterOptions = document.getElementById('decorativeFilterOptions');
+    els.decorativeOverlayCanvas = document.getElementById('decorativeOverlayCanvas');
     els.startCaptureBtn = document.getElementById('startCaptureBtn');
     els.cancelCaptureBtn = document.getElementById('cancelCaptureBtn');
 
     els.stripStatusTag = document.getElementById('stripStatusTag');
     els.frameColorPalette = document.getElementById('frameColorPalette');
     els.customCaption = document.getElementById('customCaption');
+    els.customFileName = document.getElementById('customFileName');
     els.showDateStamp = document.getElementById('showDateStamp');
     els.currentDatePreview = document.getElementById('currentDatePreview');
     els.stickerSelector = document.getElementById('stickerSelector');
+
+    els.pdfPaperSize = document.getElementById('pdfPaperSize');
+    els.pdfOrientationToggle = document.getElementById('pdfOrientationToggle');
+    els.pdfScaleRange = document.getElementById('pdfScaleRange');
+    els.pdfScaleVal = document.getElementById('pdfScaleVal');
 
     els.mainExportCanvas = document.getElementById('mainExportCanvas');
     els.emptyStripPlaceholder = document.getElementById('emptyStripPlaceholder');
     els.thumbnailStrip = document.getElementById('thumbnailStrip');
     els.thumbList = document.getElementById('thumbList');
 
+    els.undoBtn = document.getElementById('undoBtn');
+    els.redoBtn = document.getElementById('redoBtn');
+
     els.downloadPngBtn = document.getElementById('downloadPngBtn');
     els.downloadJpgBtn = document.getElementById('downloadJpgBtn');
+    els.downloadPdfBtn = document.getElementById('downloadPdfBtn');
     els.printStripBtn = document.getElementById('printStripBtn');
     els.retakeAllBtn = document.getElementById('retakeAllBtn');
     els.offscreenCanvas = document.getElementById('offscreenCanvas');
@@ -112,8 +127,12 @@
 
     els.downloadPngBtn.disabled = !isComplete || appState.isCapturing;
     els.downloadJpgBtn.disabled = !isComplete || appState.isCapturing;
+    els.downloadPdfBtn.disabled = !isComplete || appState.isCapturing;
     els.printStripBtn.disabled = !isComplete || appState.isCapturing;
     els.retakeAllBtn.disabled = !hasAny || appState.isCapturing;
+
+    els.undoBtn.disabled = appState.isCapturing || appState.historyStack.length === 0;
+    els.redoBtn.disabled = appState.isCapturing || appState.redoStack.length === 0;
 
     els.stripStatusTag.classList.remove('ready', 'progress');
     if (isComplete) {
@@ -125,6 +144,26 @@
     } else {
       els.stripStatusTag.textContent = 'Awaiting Shots';
     }
+  }
+
+  function pushToHistory() {
+    appState.historyStack.push(JSON.stringify(appState.shots));
+    appState.redoStack = [];
+    updateExportButtons();
+  }
+
+  function undo() {
+    if (appState.historyStack.length === 0 || appState.isCapturing) return;
+    appState.redoStack.push(JSON.stringify(appState.shots));
+    appState.shots = JSON.parse(appState.historyStack.pop());
+    renderStripPreview();
+  }
+
+  function redo() {
+    if (appState.redoStack.length === 0 || appState.isCapturing) return;
+    appState.historyStack.push(JSON.stringify(appState.shots));
+    appState.shots = JSON.parse(appState.redoStack.pop());
+    renderStripPreview();
   }
 
   function renderThumbnails() {
@@ -253,7 +292,7 @@
       triggerFlash();
       global.BoothAudio.playShutter();
 
-      var captured = global.BoothCamera.captureShot(els.offscreenCanvas, appState.filter);
+      var captured = global.BoothCamera.captureShot(els.offscreenCanvas, appState.filter, appState.decorative);
       if (!captured) return false;
 
       appState.shots[slotIndex] = captured;
@@ -290,6 +329,7 @@
 
     var total = getTotalShots();
     if (appState.shots.length >= total) {
+      pushToHistory();
       appState.shots = [];
       renderStripPreview();
     }
@@ -328,6 +368,7 @@
   function startSingleRetake(slotIndex) {
     if (appState.isCapturing || !global.BoothCamera.isReady()) return;
 
+    pushToHistory();
     appState.isCapturing = true;
     appState.cancelRequested = false;
     appState.retakeIndex = slotIndex;
@@ -343,6 +384,7 @@
 
   function resetAllShots() {
     if (appState.isCapturing) return;
+    pushToHistory();
     appState.shots = [];
     appState.retakeIndex = null;
     updateShotCounter();
@@ -445,6 +487,49 @@
     });
 
     els.retakeAllBtn.addEventListener('click', resetAllShots);
+
+    els.decorativeFilterOptions.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-decorative]');
+      if (!btn) return;
+      setActiveButton(els.decorativeFilterOptions, '.filter-chip', btn);
+      appState.decorative = btn.dataset.decorative;
+      global.BoothCamera.setDecorativeFilter(appState.decorative);
+    });
+
+    els.downloadPdfBtn.addEventListener('click', function () {
+      if (els.downloadPdfBtn.disabled) return;
+      global.BoothStrip.downloadPDF(els.mainExportCanvas);
+    });
+
+    els.undoBtn.addEventListener('click', undo);
+    els.redoBtn.addEventListener('click', redo);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      if (e.ctrlKey && e.key === 'z') {
+        e.preventDefault();
+        undo();
+      } else if (e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) {
+        e.preventDefault();
+        redo();
+      }
+    });
+
+    els.pdfOrientationToggle.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-orientation]');
+      if (!btn) return;
+      setActiveButton(els.pdfOrientationToggle, '.pill-btn', btn);
+    });
+
+    els.pdfScaleRange.addEventListener('input', function () {
+      els.pdfScaleVal.textContent = Math.round(els.pdfScaleRange.value) + '%';
+      global.BoothStrip.applyPrintStyles();
+    });
+
+    els.pdfPaperSize.addEventListener('change', function () {
+      global.BoothStrip.applyPrintStyles();
+    });
   }
 
   function init() {
@@ -457,7 +542,7 @@
     updateExportButtons();
     bindEvents();
 
-    global.BoothCamera.init(els.webcam, els.viewportWrapper, updateHeaderStatus).then(function () {
+    global.BoothCamera.init(els.webcam, els.viewportWrapper, updateHeaderStatus, els.decorativeOverlayCanvas).then(function () {
       updateMirrorButtonUI();
     });
   }

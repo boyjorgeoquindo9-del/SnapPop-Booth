@@ -219,6 +219,15 @@
   object-fit: cover;
 }
 
+.decorative-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
 /* Booth Controls Section */
 .booth-controls {
   padding: 1rem 1.1rem 1.2rem;

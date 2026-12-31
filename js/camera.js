@@ -7,6 +7,9 @@
 
   var CAPTURE_WIDTH = 1200;
   var CAPTURE_HEIGHT = 900;
+  var FACE_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task';
+  var MEDIAPIPE_WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
+  var MEDIAPIPE_MODULE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs';
 
   var state = {
     videoEl: null,
@@ -19,8 +22,16 @@
     isReady: false,
     isDemoMode: false,
     activeFilter: 'normal',
+    activeDecorative: 'none',
+    overlayCanvas: null,
     demoCanvas: null,
     demoRafId: null,
+    faceLandmarker: null,
+    faceLandmarkerPromise: null,
+    faceRafId: null,
+    lastVideoTime: -1,
+    lastFaceLandmarks: null,
+    lastAnimTime: 0,
     onStatusChange: null
   };
 
@@ -78,6 +89,156 @@
     }
   }
 
+  function clearOverlayCanvas() {
+    if (!state.overlayCanvas) return;
+    var ctx = state.overlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, state.overlayCanvas.width || 960, state.overlayCanvas.height || 720);
+  }
+
+  function stopFaceTrackingLoop() {
+    if (state.faceRafId) {
+      cancelAnimationFrame(state.faceRafId);
+      state.faceRafId = null;
+    }
+    state.lastFaceLandmarks = null;
+    state.lastVideoTime = -1;
+    clearOverlayCanvas();
+  }
+
+  function loadMediaPipeVision() {
+    if (global.MediaPipeVision && global.MediaPipeVision.FilesetResolver && global.MediaPipeVision.FaceLandmarker) {
+      return Promise.resolve(global.MediaPipeVision);
+    }
+
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function onReady() {
+        if (settled) return;
+        settled = true;
+        global.removeEventListener('mediapipe-vision-ready', onReady);
+        resolve(global.MediaPipeVision);
+      }
+      global.addEventListener('mediapipe-vision-ready', onReady);
+
+      // Fallback dynamic import if module script has not dispatched yet
+      setTimeout(function () {
+        if (settled) return;
+        if (global.MediaPipeVision && global.MediaPipeVision.FilesetResolver && global.MediaPipeVision.FaceLandmarker) {
+          onReady();
+          return;
+        }
+        import(MEDIAPIPE_MODULE_URL).then(function (mod) {
+          if (settled) return;
+          settled = true;
+          global.removeEventListener('mediapipe-vision-ready', onReady);
+          global.MediaPipeVision = {
+            FilesetResolver: mod.FilesetResolver,
+            FaceLandmarker: mod.FaceLandmarker
+          };
+          resolve(global.MediaPipeVision);
+        }).catch(function (err) {
+          if (settled) return;
+          settled = true;
+          global.removeEventListener('mediapipe-vision-ready', onReady);
+          reject(err);
+        });
+      }, 600);
+    });
+  }
+
+  function ensureFaceLandmarker() {
+    if (state.faceLandmarker) return Promise.resolve(state.faceLandmarker);
+    if (state.faceLandmarkerPromise) return state.faceLandmarkerPromise;
+
+    state.faceLandmarkerPromise = loadMediaPipeVision().then(function (visionPkg) {
+      return visionPkg.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL).then(function (fileset) {
+        function createWithDelegate(delegate) {
+          return visionPkg.FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: FACE_MODEL_URL,
+              delegate: delegate
+            },
+            runningMode: 'VIDEO',
+            numFaces: 2,
+            minFaceDetectionConfidence: 0.5,
+            minFacePresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          });
+        }
+        return createWithDelegate('GPU').catch(function () {
+          return createWithDelegate('CPU');
+        });
+      });
+    }).then(function (landmarker) {
+      state.faceLandmarker = landmarker;
+      return landmarker;
+    }).catch(function (err) {
+      console.warn('SnapPop AR Face Landmarker unavailable:', err);
+      state.faceLandmarkerPromise = null;
+      return null;
+    });
+
+    return state.faceLandmarkerPromise;
+  }
+
+  function renderFaceTrackingFrame(now) {
+    if (state.activeDecorative === 'none' || state.isDemoMode) {
+      stopFaceTrackingLoop();
+      return;
+    }
+
+    state.lastAnimTime = now * 0.001;
+
+    if (state.videoEl && state.isReady && state.videoEl.readyState >= 2) {
+      if (state.faceLandmarker && state.videoEl.currentTime !== state.lastVideoTime) {
+        state.lastVideoTime = state.videoEl.currentTime;
+        try {
+          var results = state.faceLandmarker.detectForVideo(state.videoEl, now);
+          state.lastFaceLandmarks = (results && results.faceLandmarks) ? results.faceLandmarks : [];
+        } catch (err) {
+          state.lastFaceLandmarks = [];
+        }
+      }
+
+      clearOverlayCanvas();
+      if (state.overlayCanvas && global.BoothFilters && state.lastFaceLandmarks && state.lastFaceLandmarks.length > 0) {
+        var srcW = state.videoEl.videoWidth || 1280;
+        var srcH = state.videoEl.videoHeight || 960;
+        var w = state.overlayCanvas.width || 960;
+        var h = state.overlayCanvas.height || 720;
+        var ctx = state.overlayCanvas.getContext('2d');
+        global.BoothFilters.drawFaceTrackedOverlay(ctx, srcW, srcH, w, h, state.lastFaceLandmarks, state.activeDecorative, {
+          mirrored: state.isMirrored,
+          time: state.lastAnimTime
+        });
+      }
+    } else {
+      clearOverlayCanvas();
+    }
+
+    state.faceRafId = requestAnimationFrame(renderFaceTrackingFrame);
+  }
+
+  function startFaceTrackingLoop() {
+    if (state.activeDecorative === 'none' || state.isDemoMode) {
+      stopFaceTrackingLoop();
+      return;
+    }
+    ensureFaceLandmarker();
+    if (!state.faceRafId) {
+      state.faceRafId = requestAnimationFrame(renderFaceTrackingFrame);
+    }
+  }
+
+  function applyDecorativeVisual() {
+    if (!state.overlayCanvas || !global.BoothFilters) return;
+    if (state.activeDecorative === 'none' || state.isDemoMode) {
+      stopFaceTrackingLoop();
+      return;
+    }
+    startFaceTrackingLoop();
+  }
+
   function showFallbackOverlay(message) {
     if (!state.viewportEl) return;
     removeFallbackOverlay();
@@ -109,6 +270,7 @@
     stopStream();
     removeFallbackOverlay();
     stopDemoMode();
+    stopFaceTrackingLoop();
 
     state.isDemoMode = true;
     state.isReady = true;
@@ -244,8 +406,10 @@
       state.videoEl.srcObject = stream;
       return state.videoEl.play().then(function () {
         state.isReady = true;
+        state.lastVideoTime = -1;
         applyMirrorVisual();
         applyFilterVisual();
+        applyDecorativeVisual();
         notifyStatus('ready', 'Camera Ready');
         return refreshDevices();
       }).then(function () {
@@ -265,17 +429,28 @@
     });
   }
 
-  function init(videoEl, viewportEl, onStatusChange) {
+  function init(videoEl, viewportEl, onStatusChange, overlayCanvas) {
     state.videoEl = videoEl;
     state.viewportEl = viewportEl;
     state.onStatusChange = onStatusChange;
+    state.overlayCanvas = overlayCanvas || document.getElementById('decorativeOverlayCanvas');
+    if (state.overlayCanvas) {
+      state.overlayCanvas.width = 960;
+      state.overlayCanvas.height = 720;
+    }
     applyMirrorVisual();
+    applyDecorativeVisual();
     return startCamera();
   }
 
   function setFilter(filterName) {
     state.activeFilter = filterName || 'normal';
     applyFilterVisual();
+  }
+
+  function setDecorativeFilter(decorativeName) {
+    state.activeDecorative = decorativeName || 'none';
+    applyDecorativeVisual();
   }
 
   function toggleMirror() {
@@ -298,7 +473,7 @@
     return startCamera();
   }
 
-  function captureShot(offscreenCanvas, filterName) {
+  function captureShot(offscreenCanvas, filterName, decorativeName) {
     var source = state.isDemoMode ? state.demoCanvas : state.videoEl;
     if (!source || !state.isReady) {
       return null;
@@ -311,11 +486,37 @@
     offscreenCanvas.width = CAPTURE_WIDTH;
     offscreenCanvas.height = CAPTURE_HEIGHT;
     var ctx = offscreenCanvas.getContext('2d');
+    var activeDec = decorativeName || state.activeDecorative || 'none';
 
     global.BoothFilters.drawFilteredSource(ctx, source, srcW, srcH, CAPTURE_WIDTH, CAPTURE_HEIGHT, {
       filterName: filterName || state.activeFilter,
+      decorativeName: 'none',
       mirrored: state.isMirrored
     });
+
+    if (!state.isDemoMode && activeDec !== 'none' && global.BoothFilters.drawFaceTrackedOverlay) {
+      var facesToDraw = state.lastFaceLandmarks;
+      if (state.faceLandmarker && state.videoEl && state.videoEl.readyState >= 2) {
+        try {
+          var freshNow = performance.now();
+          if (state.videoEl.currentTime !== state.lastVideoTime) {
+            state.lastVideoTime = state.videoEl.currentTime;
+            var freshResults = state.faceLandmarker.detectForVideo(state.videoEl, freshNow);
+            facesToDraw = (freshResults && freshResults.faceLandmarks) ? freshResults.faceLandmarks : [];
+            state.lastFaceLandmarks = facesToDraw;
+          }
+        } catch (err) {
+          // Graceful fallback: reuse last tracked landmarks if available
+        }
+      }
+
+      if (facesToDraw && facesToDraw.length > 0) {
+        global.BoothFilters.drawFaceTrackedOverlay(ctx, srcW, srcH, CAPTURE_WIDTH, CAPTURE_HEIGHT, facesToDraw, activeDec, {
+          mirrored: state.isMirrored,
+          time: state.lastAnimTime
+        });
+      }
+    }
 
     return {
       dataUrl: offscreenCanvas.toDataURL('image/png'),
@@ -329,6 +530,7 @@
     startCamera: startCamera,
     enableDemoMode: enableDemoMode,
     setFilter: setFilter,
+    setDecorativeFilter: setDecorativeFilter,
     toggleMirror: toggleMirror,
     switchCamera: switchCamera,
     captureShot: captureShot,

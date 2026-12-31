@@ -306,17 +306,23 @@ input:focus-visible {
     border: none !important;
     background: transparent !important;
     padding: 0 !important;
-    min-height: auto !important;
+    min-height: 92vh !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 
   .strip-container {
     box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 
   .main-canvas {
     display: block !important;
-    max-width: 100% !important;
-    max-height: 95vh !important;
+    max-width: calc(var(--print-scale, 0.85) * 100%) !important;
+    max-height: calc(var(--print-scale, 0.85) * 95vh) !important;
     width: auto !important;
     height: auto !important;
     margin: 0 auto !important;

@@ -38,6 +38,7 @@
 
       <div class="viewport-wrapper" id="viewportWrapper">
         <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="decorativeOverlayCanvas" class="decorative-overlay-canvas" aria-hidden="true"></canvas>
         <div id="flashOverlay" class="flash-overlay"></div>
         <div id="countdownOverlay" class="countdown-overlay hidden">
           <span id="countdownNumber">3</span>
@@ -84,6 +85,18 @@
           </div>
         </div>
 
+        <div class="filters-row">
+          <label class="config-label">✨ Decorative Filter:</label>
+          <div class="filter-scroll" id="decorativeFilterOptions">
+            <button type="button" class="filter-chip active" data-decorative="none">None</button>
+            <button type="button" class="filter-chip" data-decorative="heart-halo">💖 Heart Halo</button>
+            <button type="button" class="filter-chip" data-decorative="dog-ears">🐶 Dog Ears &amp; Nose</button>
+            <button type="button" class="filter-chip" data-decorative="flower-crown">🌸 Flower Crown</button>
+            <button type="button" class="filter-chip" data-decorative="pixel-sunglasses">🕶️ Pixel Sunglasses</button>
+            <button type="button" class="filter-chip" data-decorative="soft-blush">😊 Soft Blush</button>
+          </div>
+        </div>
+
         <div class="shutter-action-area">
           <button type="button" class="shutter-btn" id="startCaptureBtn">
             <span class="shutter-inner">
@@ -119,9 +132,45 @@
         </div>
 
         <div class="custom-control-group">
+          <label class="custom-label" for="customFileName">📁 File Name:</label>
+          <div class="caption-inputs">
+            <input type="text" id="customFileName" maxlength="40" placeholder="snappop-strip" value="snappop-strip">
+          </div>
+        </div>
+
+        <div class="custom-control-group">
           <label class="custom-label" for="customCaption">✏️ Bottom Caption:</label>
           <div class="caption-inputs">
             <input type="text" id="customCaption" maxlength="28" placeholder="e.g. Besties Night Out ★ 2026" value="PHOTOBOOTH MEMORIES ★">
+          </div>
+        </div>
+
+        <div class="custom-control-group">
+          <label class="custom-label">🖨️ Print & PDF Size:</label>
+          <div class="pdf-controls-grid">
+            <div class="pdf-control-field">
+              <label class="pdf-control-label" for="pdfPaperSize">Paper Size:</label>
+              <select id="pdfPaperSize" class="pdf-select">
+                <option value="strip">2x6 in (Photo Strip)</option>
+                <option value="postcard">4x6 in (Postcard)</option>
+                <option value="a4">A4</option>
+                <option value="letter">Letter</option>
+              </select>
+            </div>
+            <div class="pdf-control-field">
+              <span class="pdf-control-label">Orientation:</span>
+              <div class="pill-group" id="pdfOrientationToggle">
+                <button type="button" class="pill-btn active" data-orientation="portrait">Portrait</button>
+                <button type="button" class="pill-btn" data-orientation="landscape">Landscape</button>
+              </div>
+            </div>
+          </div>
+          <div class="pdf-scale-row">
+            <div class="pdf-scale-header">
+              <label class="pdf-control-label" for="pdfScaleRange">Image Scale:</label>
+              <span class="pdf-scale-value" id="pdfScaleVal">85%</span>
+            </div>
+            <input type="range" id="pdfScaleRange" class="pdf-scale-range" min="50" max="100" value="85">
           </div>
         </div>
 
@@ -160,7 +209,11 @@
 
       <div class="thumbnail-strip hidden" id="thumbnailStrip">
         <div class="thumb-header">
-          <span>Captured Shots (click <strong>Retake</strong> on any photo):</span>
+          <span id="thumbHeaderText">Captured Shots (click <strong>Retake</strong> on any photo):</span>
+          <div class="undo-redo-group">
+            <button type="button" class="tool-btn" id="undoBtn" title="Undo (Ctrl+Z)" disabled>↩️ Undo</button>
+            <button type="button" class="tool-btn" id="redoBtn" title="Redo (Ctrl+Y)" disabled>🔁 Redo</button>
+          </div>
         </div>
         <div class="thumb-list" id="thumbList"></div>
       </div>
@@ -168,6 +221,7 @@
       <div class="export-actions">
         <button type="button" class="export-btn primary" id="downloadPngBtn" disabled>💾 Download PNG</button>
         <button type="button" class="export-btn secondary" id="downloadJpgBtn" disabled>🖼️ Download JPEG</button>
+        <button type="button" class="export-btn pdf" id="downloadPdfBtn" disabled>📄 Download PDF</button>
         <button type="button" class="export-btn print" id="printStripBtn" disabled>🖨️ Print Strip</button>
         <button type="button" class="export-btn danger" id="retakeAllBtn" disabled>🔄 Retake All</button>
       </div>
@@ -175,6 +229,12 @@
   </main>
 
   <canvas id="offscreenCanvas" class="hidden"></canvas>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js"></script>
+  <script type="module">
+    import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs";
+    window.MediaPipeVision = { FilesetResolver, FaceLandmarker };
+    window.dispatchEvent(new CustomEvent('mediapipe-vision-ready'));
+  </script>
   <script src="js/audio.js"></script>
   <script src="js/filters.js"></script>
   <script src="js/camera.js"></script>

@@ -245,17 +245,20 @@
   }
 
   function makeFilename(ext) {
-    var d = new Date();
-    var pad = function (n) { return String(n).padStart(2, '0'); };
-    var stamp =
-      d.getFullYear() +
-      pad(d.getMonth() + 1) +
-      pad(d.getDate()) +
-      '-' +
-      pad(d.getHours()) +
-      pad(d.getMinutes()) +
-      pad(d.getSeconds());
-    return 'snappop-photobooth-' + stamp + '.' + ext;
+    var rawInput = '';
+    var inputEl = document.getElementById('customFileName');
+    if (inputEl && inputEl.value.trim()) {
+      rawInput = inputEl.value.trim();
+    }
+    // Sanitize invalid filename characters: / \ : * ? " < > |
+    var sanitized = rawInput.replace(/[\/\\:\*\?"<>\|]/g, '');
+    // Strip any accidental trailing file extensions typed by user (.png, .jpg, .jpeg, .pdf)
+    sanitized = sanitized.replace(/(?:\.(png|jpg|jpeg|pdf))+$/i, '');
+    sanitized = sanitized.trim();
+    if (!sanitized) {
+      sanitized = 'snappop-strip';
+    }
+    return sanitized + '.' + ext;
   }
 
   function triggerDownload(dataUrl, filename) {
@@ -282,7 +285,94 @@
     triggerDownload(temp.toDataURL('image/jpeg', 0.95), makeFilename('jpg'));
   }
 
-  function printStrip() {
+  var PAPER_SIZES_MM = {
+    strip: [50.8, 152.4],      // 2x6 in
+    postcard: [101.6, 152.4],  // 4x6 in
+    a4: [210, 297],
+    letter: [215.9, 279.4]
+  };
+
+  function getPrintOptions(overrideOpts) {
+    var opts = overrideOpts || {};
+    var paperSizeSelect = document.getElementById('pdfPaperSize');
+    var scaleRange = document.getElementById('pdfScaleRange');
+    var activeOrientBtn = document.querySelector('#pdfOrientationToggle button.active');
+
+    var paperFormat = opts.paperSize || (paperSizeSelect ? paperSizeSelect.value : 'strip');
+    var orientation = opts.orientation || (activeOrientBtn ? activeOrientBtn.dataset.orientation : 'portrait');
+    var scalePercent = typeof opts.scale === 'number'
+      ? opts.scale
+      : (scaleRange ? parseInt(scaleRange.value, 10) || 85 : 85);
+
+    if (scalePercent < 50) scalePercent = 50;
+    if (scalePercent > 100) scalePercent = 100;
+
+    return {
+      paperSize: PAPER_SIZES_MM[paperFormat] ? paperFormat : 'strip',
+      orientation: orientation === 'landscape' ? 'landscape' : 'portrait',
+      scale: scalePercent
+    };
+  }
+
+  function applyPrintStyles(overrideOpts) {
+    var printOpts = getPrintOptions(overrideOpts);
+    var dims = PAPER_SIZES_MM[printOpts.paperSize];
+    document.documentElement.style.setProperty('--print-scale', String(printOpts.scale / 100));
+
+    var pageStyle = document.getElementById('dynamicPrintPageStyle');
+    if (!pageStyle) {
+      pageStyle = document.createElement('style');
+      pageStyle.id = 'dynamicPrintPageStyle';
+      document.head.appendChild(pageStyle);
+    }
+
+    var pageW = printOpts.orientation === 'landscape' ? dims[1] : dims[0];
+    var pageH = printOpts.orientation === 'landscape' ? dims[0] : dims[1];
+    pageStyle.textContent = '@media print { @page { size: ' + pageW + 'mm ' + pageH + 'mm; margin: 5mm; } }';
+  }
+
+  function downloadPDF(canvas, overrideOpts) {
+    if (!global.jspdf || !global.jspdf.jsPDF) {
+      alert('jsPDF library failed to load. Please check your internet connection and reload.');
+      return;
+    }
+    var jsPDF = global.jspdf.jsPDF;
+    var printOpts = getPrintOptions(overrideOpts);
+    var dims = PAPER_SIZES_MM[printOpts.paperSize];
+    var scaleFactor = printOpts.scale / 100;
+
+    var doc = new jsPDF({
+      orientation: printOpts.orientation,
+      unit: 'mm',
+      format: [dims[0], dims[1]]
+    });
+
+    var pageWidth = doc.internal.pageSize.getWidth();
+    var pageHeight = doc.internal.pageSize.getHeight();
+
+    // Calculate dimensions maintaining canvas aspect ratio, scaled by scaleFactor
+    var canvasAspect = canvas.width / canvas.height;
+    var maxW = pageWidth * scaleFactor;
+    var maxH = pageHeight * scaleFactor;
+
+    var imgW = maxW;
+    var imgH = imgW / canvasAspect;
+
+    if (imgH > maxH) {
+      imgH = maxH;
+      imgW = imgH * canvasAspect;
+    }
+
+    var posX = (pageWidth - imgW) / 2;
+    var posY = (pageHeight - imgH) / 2;
+
+    var imgData = canvas.toDataURL('image/jpeg', 0.95);
+    doc.addImage(imgData, 'JPEG', posX, posY, imgW, imgH);
+    doc.save(makeFilename('pdf'));
+  }
+
+  function printStrip(overrideOpts) {
+    applyPrintStyles(overrideOpts);
     global.print();
   }
 
@@ -291,8 +381,11 @@
     getLayout: getLayout,
     formatDateString: formatDateString,
     render: render,
+    makeFilename: makeFilename,
+    applyPrintStyles: applyPrintStyles,
     downloadPNG: downloadPNG,
     downloadJPEG: downloadJPEG,
+    downloadPDF: downloadPDF,
     printStrip: printStrip
   };
 })(window);
